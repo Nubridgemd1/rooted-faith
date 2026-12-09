@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Rooted — Admin Console</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
   :root{--navy:#161a36;--indigo:#2d356b;--gold:#c8a04f;--gold2:#e3c37e;--cream:#f8f4ea;--paper:#fffdf8;--ink:#242636;--mute:#6b6f82;--line:#e7e0d0;--ok:#1c7a46;--red:#b4232f}
   *{box-sizing:border-box}
@@ -128,6 +129,7 @@
           <option value="hymn">Peaceful Hymn</option>
           <option value="joy">Joyful — Ode to Joy</option>
           <option value="still">Gentle Ambient</option>
+          <option value="amazing">Amazing Grace</option>
           <option value="custom" id="optCustom" hidden>🎵 Uploaded song</option>
           <option value="off">No music</option>
         </select>
@@ -177,6 +179,18 @@
 </div>
 
 <div class="toast" id="toast"></div>
+<div class="gate" id="qrov" style="display:none;position:fixed;inset:0;margin:0;background:rgba(18,20,40,.62);z-index:60;overflow-y:auto;padding:5vh 16px" onclick="if(event.target===this)closeQR()">
+  <div class="card" style="max-width:340px;margin:0 auto;text-align:center">
+    <h3 id="qrTitle">Scan to open</h3>
+    <div id="qrbox" style="display:inline-block;background:#fff;padding:12px;border:1px solid var(--line);border-radius:12px"></div>
+    <p class="muted" id="qrLink" style="word-break:break-all;font-size:12px;margin:12px 0"></p>
+    <div class="rowbtns" style="justify-content:center;border:0">
+      <button class="btn gold sm" onclick="downloadQR()">⬇ Download</button>
+      <button class="btn dark sm" onclick="copy(QR_URL)">⧉ Copy link</button>
+      <button class="btn ghost sm" style="color:var(--navy);border-color:var(--line)" onclick="closeQR()">Close</button>
+    </div>
+  </div>
+</div>
 
 <script>
 const API="https://rooted-api.fern-swift.workers.dev";
@@ -193,7 +207,9 @@ const SONGS={
     mel:[[[72,0,1]],[[71,0,1]],[[72,0,1]],[[69,0,1]],[[67,0,1]],[[65,0,1]],[[64,0,1]],[[67,0,1]]]},
   joy:{step:1800,chords:[[60,64,67],[55,59,62],[60,64,67],[55,59,62],[60,64,67],[55,59,62],[60,64,67],[55,59,62]],
     mel:[[[64,0,.25],[64,.25,.25],[65,.5,.25],[67,.75,.25]],[[67,0,.25],[65,.25,.25],[64,.5,.25],[62,.75,.25]],[[60,0,.25],[60,.25,.25],[62,.5,.25],[64,.75,.25]],[[64,0,.37],[62,.37,.63]],[[64,0,.25],[64,.25,.25],[65,.5,.25],[67,.75,.25]],[[67,0,.25],[65,.25,.25],[64,.5,.25],[62,.75,.25]],[[60,0,.25],[60,.25,.25],[62,.5,.25],[64,.75,.25]],[[62,0,.37],[60,.37,.63]]]},
-  still:{step:3600,chords:[[57,60,64],[53,57,60],[55,59,62],[52,55,59]],mel:[[],[],[],[]]}
+  still:{step:3600,chords:[[57,60,64],[53,57,60],[55,59,62],[52,55,59]],mel:[[],[],[],[]]},
+  amazing:{step:2000,chords:[[55,59,62],[55,59,62],[60,64,67],[55,59,62],[55,59,62],[60,64,67],[50,54,57],[55,59,62]],
+    mel:[[[62,0,.34],[67,.34,.66]],[[71,0,.34],[67,.34,.66]],[[71,0,.5],[69,.5,.5]],[[67,0,.34],[64,.34,.66]],[[67,0,.5],[71,.5,.5]],[[67,0,.5],[71,.5,.5]],[[69,0,.34],[74,.34,.66]],[[71,0,.5],[67,.5,.5]]]}
 };
 const PM=(function(){ let ctx,master,iv,step=0,cur='grace';
   const f=m=>440*Math.pow(2,(m-69)/12);
@@ -332,6 +348,7 @@ function renderTopics(){
         <button class="sb" onclick="shareT(${i},'sms')"><span class="d" style="background:#34C759">✉</span>Text</button>
         <button class="sb" onclick="shareT(${i},'email')"><span class="d" style="background:#6b6f82">@</span>Email</button>
         <button class="sb" onclick="shareT(${i},'native')"><span class="d" style="background:#161a36">↗</span>Share…</button>
+        <button class="sb" onclick="shareT(${i},'qr')"><span class="d" style="background:#161a36">▦</span>QR</button>
         <button class="sb" onclick="shareT(${i},'copy')"><span class="d" style="background:#161a36">⧉</span>Copy link</button>
       </div>
     </div>`).join('');
@@ -345,9 +362,14 @@ function shareT(i,how){
   if(how==='sms') return void (location.href=`sms:?&body=${x}%20${u}`);
   if(how==='email') return void (location.href=`mailto:?subject=${encodeURIComponent('A lesson from Rooted')}&body=${x}%0A%0A${u}`);
   if(how==='native'){ if(navigator.share) navigator.share({title:'Rooted',text:text,url:url}).catch(()=>{}); else copy(url); return; }
+  if(how==='qr') return showQR(url,t.title);
   if(how==='copy') return copy(url);
 }
 function copy(url){ if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(url).then(()=>toast('Link copied')).catch(()=>toast(url)); } else { const i=document.createElement('input'); i.value=url; document.body.appendChild(i); i.select(); try{document.execCommand('copy');toast('Link copied');}catch(e){toast(url);} i.remove(); } }
+let QR_URL='';
+function showQR(url,label){ QR_URL=url; const box=document.getElementById('qrbox'); box.innerHTML=''; document.getElementById('qrTitle').textContent=label||'Scan to open'; document.getElementById('qrLink').textContent=url; if(window.QRCode){ new QRCode(box,{text:url,width:220,height:220,colorDark:'#161a36',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M}); } else { box.innerHTML='<img alt="QR" style="width:220px;height:220px" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(url)+'">'; } document.getElementById('qrov').style.display='block'; }
+function closeQR(){ document.getElementById('qrov').style.display='none'; }
+function downloadQR(){ const c=document.querySelector('#qrbox canvas'),img=document.querySelector('#qrbox img'); let d=c?c.toDataURL('image/png'):(img?img.src:''); if(!d)return; const a=document.createElement('a'); a.href=d; a.download='rooted-qr.png'; document.body.appendChild(a); a.click(); a.remove(); }
 
 /* ---- reel ---- */
 function rsrc(x){ return typeof x==='string'?x:((x&&x.url)||''); }
@@ -410,6 +432,7 @@ function renderBooks(){
        <button class="sb" onclick="shareBook(${bi},'sms')"><span class="d" style="background:#34C759">✉</span>Text</button>
        <button class="sb" onclick="shareBook(${bi},'email')"><span class="d" style="background:#6b6f82">@</span>Email</button>
        <button class="sb" onclick="shareBook(${bi},'native')"><span class="d" style="background:#161a36">↗</span>Share…</button>
+       <button class="sb" onclick="shareBook(${bi},'qr')"><span class="d" style="background:#161a36">▦</span>QR</button>
        <button class="sb" onclick="shareBook(${bi},'copy')"><span class="d" style="background:#161a36">⧉</span>Copy link</button>
      </div>
    </div>`).join('') || '<p class="muted">No audiobooks yet — add one above.</p>';
@@ -427,6 +450,7 @@ function shareBook(bi,how){ const b=state.books[bi]; if(!b.id) b.id=slug(b.title
   if(how==='sms') return void (location.href='sms:?&body='+x+'%20'+u);
   if(how==='email') return void (location.href='mailto:?subject='+encodeURIComponent('An audiobook from Rooted')+'&body='+x+'%0A%0A'+u);
   if(how==='native'){ if(navigator.share) navigator.share({title:'Rooted',text:text,url:url}).catch(()=>{}); else copy(url); return; }
+  if(how==='qr') return showQR(url,b.title);
   if(how==='copy') return copy(url);
 }
 </script>

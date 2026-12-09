@@ -24,6 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
   :root{
     --navy:#161a36; --navy2:#232a52; --indigo:#2d356b; --gold:#c8a04f; --gold2:#e3c37e;
@@ -250,6 +251,20 @@
   </div>
 </footer>
 
+<div class="ov" id="qrov" onclick="if(event.target===this)closeQR()" style="z-index:70">
+  <div class="sheet" id="qrsheet" style="max-width:360px">
+    <div class="top" style="text-align:center"><button class="x" onclick="closeQR()" aria-label="Close">✕</button><span class="cat">Scan to open</span><h2 id="qrTitle" style="font-size:24px">Rooted</h2></div>
+    <div class="body" style="text-align:center">
+      <div id="qrbox" style="display:inline-block;background:#fff;padding:14px;border:1px solid var(--line);border-radius:14px"></div>
+      <p class="lead" id="qrLink" style="word-break:break-all;font-size:12.5px;margin:14px 0 14px"></p>
+      <div class="sharebtns" style="justify-content:center">
+        <button class="sb" onclick="downloadQR()"><span class="d" style="background:#161a36">⬇</span>Download</button>
+        <button class="sb" onclick="copyLink(QR_URL)"><span class="d" style="background:#161a36">⧉</span>Copy link</button>
+      </div>
+      <p class="tiny muted" style="margin-top:12px">Point a phone camera at the code to open this on another device, or add it to a flyer or post.</p>
+    </div>
+  </div>
+</div>
 <div class="ov" id="ov" onclick="if(event.target===this)closeSheet()">
   <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 </div>
@@ -336,14 +351,14 @@ function openSheet(id){
       </div>
       <div class="sharerow">
         <h4 class="lab">Share this lesson</h4>
-        <div class="sharebtns">${shareButtons(here(t.id), shareText)}</div>
+        <div class="sharebtns">${shareButtons(here(t.id), shareText, t.title)}</div>
       </div>
     </div>`;
   $('#ov').classList.add('show'); document.body.style.overflow='hidden';
   if(history.replaceState) history.replaceState(null,'',"#"+t.id);
 }
 function closeSheet(){ bookStop(); $('#ov').classList.remove('show'); document.body.style.overflow=''; if(history.replaceState) history.replaceState(null,'',location.pathname); }
-document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSheet(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeQR(); closeSheet(); } });
 
 /* ---------- sharing ---------- */
 function shareLinks(url,text){
@@ -358,13 +373,27 @@ function shareLinks(url,text){
     LinkedIn:{u:`https://www.linkedin.com/sharing/share-offsite/?url=${u}`,c:"#0A66C2",i:"in"}
   };
 }
-function shareButtons(url,text){
+function shareButtons(url,text,label){
   const L = shareLinks(url,text);
   let html = `<button class="sb native" onclick="nativeShare('${encodeURIComponent(url)}','${encodeURIComponent(text)}')"><span class="d">↗</span>Share…</button>`;
   for(const k in L){ html += `<a class="sb" href="${L[k].u}" target="_blank" rel="noopener"><span class="d" style="background:${L[k].c}">${L[k].i}</span>${k}</a>`; }
+  html += `<button class="sb" onclick="showQR('${esc(url)}','${esc(label||'Rooted')}')"><span class="d" style="background:#161a36">▦</span>QR code</button>`;
   html += `<button class="sb" onclick="copyLink('${esc(url)}')"><span class="d" style="background:#161a36">⧉</span>Copy link</button>`;
   return html;
 }
+let QR_URL='';
+function showQR(url,label){
+  QR_URL=url; const box=document.getElementById('qrbox'); box.innerHTML='';
+  document.getElementById('qrTitle').textContent=label||'Rooted';
+  document.getElementById('qrLink').textContent=url;
+  if(window.QRCode){ new QRCode(box,{text:url,width:224,height:224,colorDark:'#161a36',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M}); }
+  else { box.innerHTML='<img alt="QR code" style="width:224px;height:224px" src="https://api.qrserver.com/v1/create-qr-code/?size=224x224&data='+encodeURIComponent(url)+'">'; }
+  document.getElementById('qrov').classList.add('show'); document.body.style.overflow='hidden';
+}
+function closeQR(){ document.getElementById('qrov').classList.remove('show'); document.body.style.overflow=''; }
+function downloadQR(){ const c=document.querySelector('#qrbox canvas'); const img=document.querySelector('#qrbox img');
+  let data=c?c.toDataURL('image/png'):(img?img.src:''); if(!data) return;
+  const a=document.createElement('a'); a.href=data; a.download='rooted-qr.png'; document.body.appendChild(a); a.click(); a.remove(); }
 function nativeShare(u,t){
   const url=decodeURIComponent(u), text=decodeURIComponent(t);
   if(navigator.share){ navigator.share({title:'Rooted — Foundations of Faith',text:text,url:url}).catch(()=>{}); }
@@ -393,7 +422,9 @@ const SONGS={
     mel:[[[72,0,1]],[[71,0,1]],[[72,0,1]],[[69,0,1]],[[67,0,1]],[[65,0,1]],[[64,0,1]],[[67,0,1]]]},
   joy:{step:1800,chords:[[60,64,67],[55,59,62],[60,64,67],[55,59,62],[60,64,67],[55,59,62],[60,64,67],[55,59,62]],
     mel:[[[64,0,.25],[64,.25,.25],[65,.5,.25],[67,.75,.25]],[[67,0,.25],[65,.25,.25],[64,.5,.25],[62,.75,.25]],[[60,0,.25],[60,.25,.25],[62,.5,.25],[64,.75,.25]],[[64,0,.37],[62,.37,.63]],[[64,0,.25],[64,.25,.25],[65,.5,.25],[67,.75,.25]],[[67,0,.25],[65,.25,.25],[64,.5,.25],[62,.75,.25]],[[60,0,.25],[60,.25,.25],[62,.5,.25],[64,.75,.25]],[[62,0,.37],[60,.37,.63]]]},
-  still:{step:3600,chords:[[57,60,64],[53,57,60],[55,59,62],[52,55,59]],mel:[[],[],[],[]]}
+  still:{step:3600,chords:[[57,60,64],[53,57,60],[55,59,62],[52,55,59]],mel:[[],[],[],[]]},
+  amazing:{step:2000,chords:[[55,59,62],[55,59,62],[60,64,67],[55,59,62],[55,59,62],[60,64,67],[50,54,57],[55,59,62]],
+    mel:[[[62,0,.34],[67,.34,.66]],[[71,0,.34],[67,.34,.66]],[[71,0,.5],[69,.5,.5]],[[67,0,.34],[64,.34,.66]],[[67,0,.5],[71,.5,.5]],[[67,0,.5],[71,.5,.5]],[[69,0,.34],[74,.34,.66]],[[71,0,.5],[67,.5,.5]]]}
 };
 const Music = (function(){
   let ctx, master, filter, iv, step=0, on=false, cur='grace';
@@ -522,7 +553,7 @@ function renderBook(){ const b=bk; const text=`“${b.title}” — ${b.author}.
         <button class="sb" onclick="bookStop()"><span class="d" style="background:#161a36">■</span>Stop</button>
         <span class="note" id="plStat" style="margin:0">Chapter ${bkCh+1} of ${b.chapters.length}</span>
       </div>
-      <div class="sharerow"><h4 class="lab">Share this audiobook</h4><div class="sharebtns">${shareButtons(SITE+'#book-'+b.id,text)}</div></div>
+      <div class="sharerow"><h4 class="lab">Share this audiobook</h4><div class="sharebtns">${shareButtons(SITE+'#book-'+b.id,text,b.title)}</div></div>
     </div>`;
 }
 function selCh(i){ bkCh=i; bookStop(); document.querySelectorAll('#chlist .rd-ch').forEach((e,k)=>e.classList.toggle('on',k===i)); const s=$('#plStat'); if(s) s.textContent='Chapter '+(i+1)+' of '+bk.chapters.length; }
