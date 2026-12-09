@@ -50,6 +50,11 @@
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   .hint{background:#fff8e6;border:1px solid #f0e2b4;border-radius:10px;padding:12px 14px;font-size:13px;color:#7a5e1a;margin-bottom:14px}
   .del{color:var(--red);border-color:#f0c9cd}
+  .drop{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;color:var(--mute);margin-bottom:14px;font-size:13.5px;background:#fff}
+  .drop.over{border-color:var(--gold);background:#fbf3df;color:#7a5e1a}
+  .vlist .vrow{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+  .vlist .vrow:first-child{border-top:0}
+  .pill.removed{color:#b4232f;background:#fdecee;border-color:#f0c9cd}
 </style>
 </head>
 <body>
@@ -80,7 +85,9 @@
     <div class="tabs">
       <div class="tab on" data-t="topics" onclick="tab('topics')">Topics</div>
       <div class="tab" data-t="photos" onclick="tab('photos')">Photos / Reel</div>
+      <div class="tab" data-t="books" onclick="tab('books')">Audiobooks</div>
       <div class="tab" data-t="music" onclick="tab('music')">Music</div>
+      <div class="tab" data-t="archive" onclick="tab('archive')">Archive</div>
       <div class="tab" data-t="settings" onclick="tab('settings')">Settings</div>
     </div>
 
@@ -93,18 +100,26 @@
 
     <!-- PHOTOS -->
     <section class="panel" id="p-photos">
-      <div class="hint">These photos play in the picture reel at the top of the site. Add by image link or upload from this device (any phone or computer). Reorder with ↑ ↓. Publish to go live.</div>
+      <div class="hint">These photos play in the picture reel at the top of the site. Upload from any phone or computer (camera or library), drag &amp; drop, or add by link. Reorder with ↑ ↓. Publish to go live.</div>
+      <div id="photoDrop" class="drop" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="dropPhotos(event)">Drag &amp; drop photos here</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-        <button class="btn dark" onclick="addPhotoUrl()">+ Add photo by link</button>
-        <label class="btn gold sm" style="cursor:pointer">+ Upload photo<input type="file" accept="image/*" style="display:none" onchange="uploadPhoto(this)"></label>
+        <label class="btn gold sm" style="cursor:pointer">⬆ Upload photos<input type="file" accept="image/*" multiple style="display:none" onchange="uploadPhoto(this)"></label>
+        <button class="btn dark sm" onclick="addPhotoUrl()">+ Add by link</button>
         <span class="spacer"></span><span class="muted" id="rcount"></span>
       </div>
       <div id="reel"></div>
     </section>
 
+    <!-- AUDIOBOOKS -->
+    <section class="panel" id="p-books">
+      <div class="hint">Add or edit audiobooks (narrated in the visitor's browser). Edit the title, author, cover image and chapters. Each book has a <b>WhatsApp / Text / Email</b> share bar so you can send it anywhere. Publish to go live.</div>
+      <div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn dark" onclick="addBook()">+ Add audiobook</button><span class="spacer"></span><span class="muted" id="bcount"></span></div>
+      <div id="books"></div>
+    </section>
+
     <!-- MUSIC -->
     <section class="panel" id="p-music">
-      <div class="hint">Choose the song that plays softly when a visitor first taps the site. Press <b>Preview</b> to hear it here, then <b>Publish changes</b> to set it live for everyone. “No music” turns autoplay off.</div>
+      <div class="hint">Choose a built-in song <b>or upload your own</b> gospel/worship track from this device. Press <b>Preview</b> to hear it, then <b>Publish changes</b> to set it live for everyone. “No music” turns autoplay off.</div>
       <div class="card">
         <h3>Background song</h3>
         <label>Song</label>
@@ -113,6 +128,7 @@
           <option value="hymn">Peaceful Hymn</option>
           <option value="joy">Joyful — Ode to Joy</option>
           <option value="still">Gentle Ambient</option>
+          <option value="custom" id="optCustom" hidden>🎵 Uploaded song</option>
           <option value="off">No music</option>
         </select>
         <div class="rowbtns">
@@ -121,6 +137,19 @@
           <span class="muted" id="musicmsg"></span>
         </div>
       </div>
+      <div class="card">
+        <h3>Upload your own song</h3>
+        <p class="muted">Upload an audio file (MP3, M4A, etc.) from any phone or computer — a gospel song, worship track or recording. Keep it under ~8 MB (a 2–4 minute song). It plays softly on loop when a visitor first taps the site.</p>
+        <div id="audioDrop" class="drop" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="dropAudio(event)">Drag &amp; drop an audio file here</div>
+        <label class="btn gold sm" style="cursor:pointer">⬆ Choose audio file<input type="file" accept="audio/*" style="display:none" onchange="uploadAudio(this)"></label>
+        <span class="muted" id="audiomsg" style="margin-left:8px"></span>
+      </div>
+    </section>
+
+    <!-- ARCHIVE -->
+    <section class="panel" id="p-archive">
+      <div class="hint">Every time you <b>Publish</b>, the current version of each lesson is saved here. Nothing is lost — when a lesson is edited (or even removed), its earlier versions stay archived for reference. Use <b>Restore</b> to bring any past version back into the editor.</div>
+      <div id="archive"></div>
     </section>
 
     <!-- SETTINGS -->
@@ -153,7 +182,9 @@
 const API="https://rooted-api.fern-swift.workers.dev";
 const SITE="https://nubridgemd1.github.io/rooted-faith/";
 const CATS=["Foundations","Jesus & Salvation","The Spirit & Life","Practices","Church & Mission","Hope"];
-let state={topics:[],reel:[],music:'grace'};
+let state={topics:[],reel:[],music:'grace',history:{},books:[]};
+let hasTrack=false; // whether an uploaded song exists on the server
+let previewAudio=null;
 /* ---- music preview engine (mirrors the public site) ---- */
 const SONGS={
   grace:{step:2400,chords:[[62,66,69],[57,61,64],[59,62,66],[55,59,62],[62,66,69],[55,59,62],[57,61,64],[57,61,64]],
@@ -175,8 +206,58 @@ const PM=(function(){ let ctx,master,iv,step=0,cur='grace';
   return {play,stop};
 })();
 function setMusic(v){ state.music=v; previewStop(); }
-function previewPlay(){ if(state.music==='off'){ toast('“No music” is selected'); return; } PM.play(state.music); $('#musicmsg').textContent='Previewing… press Stop to end.'; }
-function previewStop(){ PM.stop(); const m=$('#musicmsg'); if(m) m.textContent=''; }
+function previewPlay(){
+  previewStop();
+  if(state.music==='off'){ toast('“No music” is selected'); return; }
+  if(state.music==='custom'){ if(!hasTrack){ toast('Upload a song first'); return; } previewAudio=new Audio(API+'/track?cb='+Date.now()); previewAudio.loop=true; previewAudio.volume=.8; previewAudio.play().catch(()=>toast('Tap Preview again to play')); $('#musicmsg').textContent='Previewing uploaded song… press Stop.'; return; }
+  PM.play(state.music); $('#musicmsg').textContent='Previewing… press Stop to end.';
+}
+function previewStop(){ PM.stop(); if(previewAudio){ try{previewAudio.pause();}catch(e){} previewAudio=null; } const m=$('#musicmsg'); if(m) m.textContent=''; }
+
+/* ---- upload a custom song (any device) ---- */
+function uploadAudio(inp){ const f=inp.files&&inp.files[0]; if(f) sendAudio(f); inp.value=''; }
+function dropAudio(e){ e.preventDefault(); e.currentTarget.classList.remove('over'); const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) sendAudio(f); }
+function sendAudio(file){
+  if(!/^audio\//.test(file.type||'')){ toast('Please choose an audio file'); return; }
+  if(file.size>9*1024*1024){ toast('That file is large (>9 MB). Please use a shorter/smaller song.'); return; }
+  const tok=token(); if(!tok){ tab('settings'); toast('Add your API token first (Settings)'); return; }
+  $('#audiomsg').textContent='Uploading “'+file.name+'”…';
+  fetch(API+'/track',{method:'POST',headers:{'Authorization':'Bearer '+tok,'Content-Type':file.type,'X-Track-Name':encodeURIComponent(file.name)},body:file})
+    .then(r=>r.json()).then(d=>{
+      if(d.ok){ hasTrack=true; $('#optCustom').hidden=false; state.music='custom'; $('#musicSel').value='custom'; $('#audiomsg').textContent='Current: '+file.name; toast('Song uploaded — press Preview, then Publish to set it live'); }
+      else toast(d.error==='unauthorized'?'Token rejected — check Settings':'Upload failed');
+    }).catch(()=>toast('Network error — try again'));
+}
+
+/* ---- archive: version every topic on publish ---- */
+function snapOf(t){ return {at:Date.now(),title:t.title||'',cat:t.cat||'',lead:t.lead||'',kv:t.kv||'',kvref:t.kvref||'',p:(t.p||[]).slice()}; }
+function sameSnap(a,b){ return a&&b&&a.title===b.title&&a.cat===b.cat&&a.lead===b.lead&&a.kv===b.kv&&a.kvref===b.kvref&&JSON.stringify(a.p||[])===JSON.stringify(b.p||[]); }
+function archiveSnapshot(){
+  state.topics.forEach(t=>{ if(!t.id) t.id=slug(t.title); const h=state.history[t.id]||(state.history[t.id]=[]); const s=snapOf(t); if(!sameSnap(h[h.length-1],s)){ h.push(s); if(h.length>40) h.splice(0,h.length-40); } });
+}
+function renderArchive(){
+  const cont=$('#archive'); const ids=Object.keys(state.history||{});
+  if(!ids.length){ cont.innerHTML='<p class="muted">No archived versions yet. Each time you Publish, every lesson’s current version is saved here.</p>'; return; }
+  const curTitle={}; state.topics.forEach(t=>{ if(t.id) curTitle[t.id]=t.title; });
+  ids.sort((a,b)=>{ const la=state.history[a],lb=state.history[b]; return (lb[lb.length-1].at)-(la[la.length-1].at); });
+  cont.innerHTML=ids.map(id=>{
+    const h=state.history[id]; const removed=!(id in curTitle); const title=curTitle[id]||h[h.length-1].title;
+    const rows=h.map((v,i)=>({v,i})).reverse().map(({v,i},ri)=>`<div class="vrow">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600">${esc(v.title)} <span class="muted" style="font-weight:400">· ${esc(v.cat)}</span>${ri===0?' <span class="pill">latest</span>':''}</div>
+          <div class="muted" style="font-size:12px">${new Date(v.at).toLocaleString()}</div>
+          <div style="font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;color:#444a66;margin-top:3px">“${esc(v.kv)}” <span class="muted">(${esc(v.kvref)})</span></div>
+          <div class="muted" style="font-size:12px;margin-top:3px">${esc((v.p||[]).join(' · '))}</div>
+        </div>
+        <button class="btn sm dark" onclick="restoreVer('${esc(id)}',${i})">Restore</button>
+      </div>`).join('');
+    return `<div class="card">
+      <div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0">${esc(title)}</h3>${removed?'<span class="pill removed">removed</span>':''}<span class="spacer"></span><span class="muted">${h.length} version${h.length>1?'s':''}</span></div>
+      <div class="vlist">${rows}</div>
+    </div>`;
+  }).join('');
+}
+function restoreVer(id,i){ const v=state.history[id]&&state.history[id][i]; if(!v) return; let t=state.topics.find(x=>x.id===id); if(!t){ t={id:id}; state.topics.unshift(t); } t.title=v.title;t.cat=v.cat;t.lead=v.lead;t.kv=v.kv;t.kvref=v.kvref;t.p=(v.p||[]).slice(); renderTopics(); tab('topics'); toast('Version restored to the editor — review, then Publish'); }
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function slug(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,48)||('lesson-'+Date.now().toString(36));}
@@ -200,23 +281,28 @@ function load(){
     state.topics=Array.isArray(d.topics)?d.topics:[];
     state.reel=Array.isArray(d.reel)?d.reel:[];
     state.music=d.music||'grace';
+    state.history=(d.history&&typeof d.history==='object')?d.history:{};
+    state.books=Array.isArray(d.books)?d.books:[];
     const ms=$('#musicSel'); if(ms) ms.value=state.music;
     $('#status').textContent=state.topics.length?('Live: '+state.topics.length+' lessons'):'No content yet';
-    renderTopics(); renderReel();
+    renderTopics(); renderReel(); renderArchive(); renderBooks();
+    fetch(API+'/track-info',{cache:'no-store'}).then(r=>r.json()).then(ti=>{ hasTrack=!!ti.exists; $('#optCustom').hidden=!hasTrack; if(ti.exists) $('#audiomsg').textContent='Current: '+(ti.name||'Uploaded song'); }).catch(()=>{});
   }).catch(()=>{ $('#status').textContent='Could not load'; renderTopics(); renderReel(); });
 }
 function publish(){
   const tok=token(); if(!tok){ tab('settings'); toast('Add your API token first (Settings)'); return; }
   // tidy: ensure ids, trim passages
   state.topics.forEach(t=>{ if(!t.id) t.id=slug(t.title); if(typeof t.p==='string') t.p=t.p.split('\n').map(s=>s.trim()).filter(Boolean); if(!Array.isArray(t.p)) t.p=[]; });
+  state.books.forEach(b=>{ if(!b.id) b.id=slug(b.title); if(!Array.isArray(b.chapters)) b.chapters=[]; });
+  archiveSnapshot();
   const btn=$('#pubBtn'); btn.disabled=true; btn.textContent='Publishing…';
   fetch(API+'/content',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},
-    body:JSON.stringify({topics:state.topics,reel:state.reel,music:state.music||'grace',updated:Date.now()})})
+    body:JSON.stringify({topics:state.topics,reel:state.reel,music:state.music||'grace',history:state.history,books:state.books,updated:Date.now()})})
     .then(r=>r.json()).then(d=>{ if(d.ok){ toast('✓ Published — changes are now live'); $('#status').textContent='Live: '+state.topics.length+' lessons'; } else { toast(d.error==='unauthorized'?'Token rejected — check Settings':'Could not publish'); } })
     .catch(()=>toast('Network error — try again'))
     .finally(()=>{ btn.disabled=false; btn.textContent='Publish changes'; });
 }
-function tab(t){ document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t)); document.querySelectorAll('.panel').forEach(x=>x.classList.remove('on')); $('#p-'+t).classList.add('on'); }
+function tab(t){ previewStop(); document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t)); document.querySelectorAll('.panel').forEach(x=>x.classList.remove('on')); $('#p-'+t).classList.add('on'); if(t==='archive') renderArchive(); }
 
 /* ---- topics ---- */
 function setT(i,k,v){ state.topics[i][k]=v; if(k==='title') $('#tlink'+i)&&(null); }
@@ -286,8 +372,63 @@ function setR(i,k,v){ if(typeof state.reel[i]==='string') state.reel[i]={url:sta
 function addPhotoUrl(){ const u=prompt('Paste an image link (https://…)'); if(u&&u.trim()){ state.reel.push({url:u.trim(),cap:''}); renderReel(); } }
 function delPhoto(i){ state.reel.splice(i,1); renderReel(); }
 function movePhoto(i,d){ const j=i+d; if(j<0||j>=state.reel.length) return; const a=state.reel; [a[i],a[j]]=[a[j],a[i]]; renderReel(); }
-function uploadPhoto(inp){ const f=inp.files&&inp.files[0]; if(!f) return; compress(f,1600,.82).then(url=>{ state.reel.push({url:url,cap:''}); renderReel(); toast('Photo added — Publish to go live'); }).catch(()=>toast('Could not read image')); inp.value=''; }
+function uploadPhoto(inp){ addFiles(inp.files); inp.value=''; }
+function dropPhotos(e){ e.preventDefault(); e.currentTarget.classList.remove('over'); addFiles(e.dataTransfer&&e.dataTransfer.files); }
+function addFiles(fileList){
+  const arr=[...(fileList||[])].filter(f=>/^image\//.test(f.type));
+  if(!arr.length){ toast('Please choose image files'); return; }
+  let done=0; toast('Adding '+arr.length+' photo'+(arr.length>1?'s':'')+'…');
+  arr.forEach(f=>compress(f,1600,.82).then(url=>{ state.reel.push({url:url,cap:''}); }).catch(()=>{}).finally(()=>{ if(++done===arr.length){ renderReel(); toast(arr.length+' photo'+(arr.length>1?'s':'')+' added — Publish to go live'); } }));
+}
 function compress(file,max,q){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>{ const img=new Image(); img.onload=()=>{ let {width:w,height:h}=img; if(w>max||h>max){ if(w>h){h=Math.round(h*max/w);w=max;}else{w=Math.round(w*max/h);h=max;} } const c=document.createElement('canvas'); c.width=w;c.height=h; c.getContext('2d').drawImage(img,0,0,w,h); res(c.toDataURL('image/jpeg',q)); }; img.onerror=rej; img.src=r.result; }; r.onerror=rej; r.readAsDataURL(file); }); }
+
+/* ---- audiobooks ---- */
+function renderBooks(){
+  $('#bcount').textContent=state.books.length+' audiobooks';
+  $('#books').innerHTML=state.books.map((b,bi)=>`
+   <div class="card">
+     <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span class="pill">Book ${bi+1}</span><span class="spacer"></span>
+       <button class="btn sm ghost" style="color:var(--navy);border-color:var(--line)" onclick="moveBook(${bi},-1)">↑</button>
+       <button class="btn sm ghost" style="color:var(--navy);border-color:var(--line)" onclick="moveBook(${bi},1)">↓</button>
+       <button class="btn sm del" style="background:#fff" onclick="delBook(${bi})">Delete</button>
+     </div>
+     <label>Title</label><input value="${esc(b.title)}" oninput="setB(${bi},'title',this.value)">
+     <label>Author / subtitle</label><input value="${esc(b.author||'')}" oninput="setB(${bi},'author',this.value)">
+     <label>Cover image link</label><input value="${esc(b.cover||'')}" oninput="setB(${bi},'cover',this.value)">
+     <label>Description</label><textarea oninput="setB(${bi},'desc',this.value)">${esc(b.desc||'')}</textarea>
+     <label>Chapters — the text of each is read aloud</label>
+     <div>${(b.chapters||[]).map((c,ci)=>`
+        <div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px">
+          <div style="display:flex;gap:6px;align-items:center"><input style="flex:1" value="${esc(c.title||'')}" oninput="setCh(${bi},${ci},'title',this.value)" placeholder="Chapter title"><button class="btn sm del" style="background:#fff" onclick="delCh(${bi},${ci})">✕</button></div>
+          <textarea style="margin-top:6px" oninput="setCh(${bi},${ci},'text',this.value)" placeholder="Chapter text (read aloud)">${esc(c.text||'')}</textarea>
+        </div>`).join('')}
+        <button class="btn sm dark" onclick="addCh(${bi})">+ Add chapter</button>
+     </div>
+     <div class="sharebar">
+       <span class="lab">Share this audiobook:</span>
+       <button class="sb" onclick="shareBook(${bi},'whatsapp')"><span class="d" style="background:#25D366">⬤</span>WhatsApp</button>
+       <button class="sb" onclick="shareBook(${bi},'sms')"><span class="d" style="background:#34C759">✉</span>Text</button>
+       <button class="sb" onclick="shareBook(${bi},'email')"><span class="d" style="background:#6b6f82">@</span>Email</button>
+       <button class="sb" onclick="shareBook(${bi},'native')"><span class="d" style="background:#161a36">↗</span>Share…</button>
+       <button class="sb" onclick="shareBook(${bi},'copy')"><span class="d" style="background:#161a36">⧉</span>Copy link</button>
+     </div>
+   </div>`).join('') || '<p class="muted">No audiobooks yet — add one above.</p>';
+}
+function setB(bi,k,v){ state.books[bi][k]=v; }
+function addBook(){ state.books.push({id:'',title:'New audiobook',author:'',cover:'',desc:'',chapters:[{title:'Chapter 1',text:''}]}); renderBooks(); window.scrollTo(0,document.body.scrollHeight); }
+function delBook(bi){ if(confirm('Remove this audiobook?')){ state.books.splice(bi,1); renderBooks(); } }
+function moveBook(bi,d){ const j=bi+d; if(j<0||j>=state.books.length) return; const a=state.books; [a[bi],a[j]]=[a[j],a[bi]]; renderBooks(); }
+function addCh(bi){ const b=state.books[bi]; if(!Array.isArray(b.chapters)) b.chapters=[]; b.chapters.push({title:'Chapter '+(b.chapters.length+1),text:''}); renderBooks(); }
+function delCh(bi,ci){ state.books[bi].chapters.splice(ci,1); renderBooks(); }
+function setCh(bi,ci,k,v){ state.books[bi].chapters[ci][k]=v; }
+function bookLink(b){ return SITE+'#book-'+(b.id||slug(b.title)); }
+function shareBook(bi,how){ const b=state.books[bi]; if(!b.id) b.id=slug(b.title); const url=bookLink(b), text='“'+b.title+'” — '+(b.author||'')+'. An audiobook from Rooted:', u=encodeURIComponent(url), x=encodeURIComponent(text);
+  if(how==='whatsapp') return void window.open('https://wa.me/?text='+x+'%20'+u,'_blank');
+  if(how==='sms') return void (location.href='sms:?&body='+x+'%20'+u);
+  if(how==='email') return void (location.href='mailto:?subject='+encodeURIComponent('An audiobook from Rooted')+'&body='+x+'%0A%0A'+u);
+  if(how==='native'){ if(navigator.share) navigator.share({title:'Rooted',text:text,url:url}).catch(()=>{}); else copy(url); return; }
+  if(how==='copy') return copy(url);
+}
 </script>
 </body>
 </html>

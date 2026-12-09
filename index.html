@@ -99,6 +99,18 @@
   .card .num{position:absolute;top:18px;right:20px;font-family:var(--serif);font-size:34px;color:#eee6d2;font-weight:700;line-height:1}
   .mini{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--indigo)}
   .noresult{text-align:center;color:var(--mute);padding:40px 0;font-size:15px}
+  /* audiobooks */
+  .books{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px;padding:14px 0 4px}
+  .book{display:flex;gap:16px;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--shadow)}
+  .book .cov{width:94px;height:132px;border-radius:10px;background-size:cover;background-position:center;flex:none;background-color:var(--navy);box-shadow:0 6px 16px rgba(22,26,54,.25)}
+  .book .bi{flex:1;min-width:0;display:flex;flex-direction:column}
+  .book .au{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);font-weight:700}
+  .book h3{font-family:var(--serif);font-size:24px;color:var(--navy);margin:3px 0 4px;line-height:1.05}
+  .book .ds{font-size:13.5px;color:var(--mute);margin:0 0 12px;flex:1}
+  .rd-ch{border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:8px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;font-weight:600;color:var(--navy)}
+  .rd-ch.on{border-color:var(--gold);background:var(--cream)}
+  .rd-ch .n{color:var(--mute);font-weight:400;font-size:13px}
+  .player{position:sticky;bottom:0;background:var(--paper);border-top:1px solid var(--line);padding:12px 0 4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
   /* modal */
   .ov{position:fixed;inset:0;z-index:60;background:rgba(18,20,40,.62);backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;padding:4vh 14px;overflow-y:auto}
   .ov.show{display:flex}
@@ -181,6 +193,7 @@
       <small>Ephesians 3:17–19 · KJV</small></div>
     <div class="cta">
       <a class="btn gold" href="#lessons">Explore the 20 lessons →</a>
+      <a class="btn ghost" href="#audiobooks">🎧 Audiobooks</a>
       <button class="btn ghost" onclick="shareSite()">Share this platform</button>
     </div>
     <div class="stats">
@@ -212,6 +225,12 @@
     <p class="s">Tap any lesson to read its teaching, open the Scriptures on BibleGateway, and share it.</p>
     <div class="grid" id="grid"></div>
     <p class="noresult" id="noresult" style="display:none">No lessons match that search — try another word or theme.</p>
+  </section>
+
+  <section class="section" id="audiobooks">
+    <h2 class="t">Audiobooks</h2>
+    <p class="s">Short, uplifting audiobooks on faith and triumph — narrated right in your browser. Tap Listen, or share a book with someone who needs encouragement.</p>
+    <div class="books" id="books"></div>
   </section>
 
   <section class="band">
@@ -323,7 +342,7 @@ function openSheet(id){
   $('#ov').classList.add('show'); document.body.style.overflow='hidden';
   if(history.replaceState) history.replaceState(null,'',"#"+t.id);
 }
-function closeSheet(){ $('#ov').classList.remove('show'); document.body.style.overflow=''; if(history.replaceState) history.replaceState(null,'',location.pathname); }
+function closeSheet(){ bookStop(); $('#ov').classList.remove('show'); document.body.style.overflow=''; if(history.replaceState) history.replaceState(null,'',location.pathname); }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSheet(); });
 
 /* ---------- sharing ---------- */
@@ -399,16 +418,19 @@ const Music = (function(){
     phrase.forEach(x=>note(f(x[0]),t+x[1]*bar,Math.max(.45,x[2]*bar+.25),.08,'triangle'));    // melody
     step=(step+1)%s.chords.length;
   }
-  function restart(){ if(iv){clearInterval(iv);iv=null;} step=0; if(on && cur!=='off'){ playStep(); iv=setInterval(playStep,song().step); } }
-  function start(){ if(cur==='off'){ btn(); return; } ensure(); if(ctx.state==='suspended') ctx.resume(); on=true;
+  let customAudio=null;
+  function startCustom(){ on=true; if(!customAudio){ customAudio=new Audio(API+'/track'); customAudio.loop=true; customAudio.volume=.6; } customAudio.play().catch(()=>{}); btn(); }
+  function start(){ if(cur==='off'){ btn(); return; }
+    if(cur==='custom'){ startCustom(); return; }
+    ensure(); if(ctx.state==='suspended') ctx.resume(); on=true;
     master.gain.cancelScheduledValues(ctx.currentTime);
     master.gain.setValueAtTime(master.gain.value,ctx.currentTime);
     master.gain.linearRampToValueAtTime(.85,ctx.currentTime+2.5);
     if(!iv){ step=0; playStep(); iv=setInterval(playStep,song().step); } btn();
   }
-  function stop(){ on=false; if(iv){clearInterval(iv);iv=null;} if(master){ master.gain.cancelScheduledValues(ctx.currentTime); master.gain.linearRampToValueAtTime(0,ctx.currentTime+.4);} btn(); }
+  function stop(){ on=false; if(iv){clearInterval(iv);iv=null;} if(customAudio){ try{customAudio.pause();}catch(e){} } if(master){ master.gain.cancelScheduledValues(ctx.currentTime); master.gain.linearRampToValueAtTime(0,ctx.currentTime+.4);} btn(); }
   function toggle(){ on?stop():start(); }
-  function setSong(id){ cur=(id==='off'||SONGS[id])?id:'grace'; if(cur==='off'){ stop(); } else if(on){ restart(); } btn(); }
+  function setSong(id){ cur=(id==='off'||id==='custom'||SONGS[id])?id:'grace'; const wasOn=on; stop(); if(wasOn && cur!=='off') start(); else btn(); }
   function btn(){ const b=document.getElementById('music'); if(b){ b.style.display=cur==='off'?'none':''; b.textContent=on?'🎵':'🔇'; b.classList.toggle('on',on); b.title=on?'Music on — tap to mute':'Music off — tap to play'; } }
   return {start,stop,toggle,setSong,isOn:()=>on,cur:()=>cur};
 })();
@@ -452,18 +474,82 @@ function reelGo(i){
   imgs.forEach((e,k)=>e.classList.toggle('on',k===i)); dots.forEach((e,k)=>e.classList.toggle('on',k===i));
   document.getElementById('reelCap').textContent=reelCap(REEL[i]); reelI=i;
 }
-function openHash(){ if(location.hash){ const id=location.hash.slice(1); if(TOPICS.some(t=>t.id===id)) openSheet(id); } }
+function openHash(){ if(!location.hash) return; const h=location.hash.slice(1);
+  if(h.indexOf('book-')===0){ const id=h.slice(5); if(BOOKS.some(b=>b.id===id)) openBook(id); return; }
+  if(TOPICS.some(t=>t.id===h)) openSheet(h); }
+
+/* ---------- audiobooks (in-browser narration) ---------- */
+let BOOKS=[
+  {id:"anchored",title:"Anchored",author:"A Journey of Faith",cover:"https://images.pexels.com/photos/8275630/pexels-photo-8275630.jpeg?auto=compress&cs=tinysrgb&w=800",
+   desc:"A short, encouraging journey into what it means to trust God when the road ahead is unclear.",
+   chapters:[
+     {title:"Chapter 1 — The Call to Trust",text:"Faith rarely begins with answers. It begins with a voice that says, follow Me. The first step is almost never the whole staircase; it is only enough light for the next place to put your foot. To trust God is to believe that the One who called you will not abandon you halfway. Now faith is the substance of things hoped for, the evidence of things not seen. So we begin, not because we see the end, but because we know the One who holds it."},
+     {title:"Chapter 2 — When the Storm Rises",text:"Every honest journey of faith meets weather. The winds come, the waves rise, and the heart asks whether God has fallen asleep at the back of the boat. But the storm is not a sign that He has left; it is an invitation to discover that He is Lord even of the wind. Peace, be still. The same voice that spoke to the sea speaks to the trembling soul. Courage is not the absence of fear. It is faith that keeps rowing until the calm comes."},
+     {title:"Chapter 3 — Rooted and Grounded",text:"A tree is not measured by its height but by its roots. The believer who sends roots deep into the love of God is not easily moved. When seasons change and leaves fall, the root holds. Be rooted and grounded in love, that you may be able to comprehend the breadth and length and depth and height of the love of Christ. Stay near the stream. Keep your roots in grace. And in due season, you will bear fruit, and your leaf shall not wither."}
+   ]},
+  {id:"triumph",title:"Triumph",author:"Rising Through Trials",cover:"https://images.pexels.com/photos/34328458/pexels-photo-34328458.jpeg?auto=compress&cs=tinysrgb&w=800",
+   desc:"A short listen on finding victory and hope in the middle of life's hardest battles.",
+   chapters:[
+     {title:"Chapter 1 — The Valley",text:"No one chooses the valley, yet everyone passes through it. It is low, and the shadows are long, and the climb out looks impossible from the bottom. But the valley is not your home; it is your passage. Yea, though I walk through the valley of the shadow of death, I will fear no evil, for thou art with me. Notice the word: through. You are not meant to live here. You are meant to walk through, one honest step at a time, with God beside you."},
+     {title:"Chapter 2 — More Than Conquerors",text:"Triumph is not the absence of trouble; it is the presence of God within it. The same trial that tries to bury you can become the soil in which something stronger grows. In all these things we are more than conquerors through him that loved us. More than conquerors means the battle does not merely end, it is turned to gain. What was meant to break you, God can bend toward your good and His glory."},
+     {title:"Chapter 3 — The Victory of Morning",text:"Weeping may endure for a night, but joy cometh in the morning. Hold on through the long night, for morning is not a maybe; it is a promise. Every dawn is a small resurrection, a reminder that darkness does not get the final word. Lift your head. The story is not finished. The God who raised Christ from the dead is well able to raise your hope, renew your strength, and bring you out into a wide and shining place."}
+   ]}
+];
+let bk=null, bkCh=0;
+function renderBooks(){
+  const sec=document.getElementById('audiobooks'), g=$('#books');
+  if(!BOOKS||!BOOKS.length){ sec.style.display='none'; return; } sec.style.display='';
+  g.innerHTML=BOOKS.map(b=>`<article class="book">
+    <div class="cov" style="background-image:url('${String(b.cover||'').replace(/'/g,'%27')}')"></div>
+    <div class="bi">
+      <span class="au">${esc(b.author)}</span><h3>${esc(b.title)}</h3>
+      <p class="ds">${esc(b.desc)}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn gold" onclick="openBook('${esc(b.id)}')">🎧 Listen</button>
+        <button class="btn ghost" style="color:var(--navy);border:1px solid var(--line)" onclick="quickShareBook('${esc(b.id)}')">Share</button>
+      </div>
+    </div></article>`).join('');
+}
+function openBook(id){ const b=BOOKS.find(x=>x.id===id)||BOOKS[0]; if(!b) return; bk=b; bkCh=0; renderBook(); $('#ov').classList.add('show'); document.body.style.overflow='hidden'; if(history.replaceState) history.replaceState(null,'',"#book-"+b.id); }
+function renderBook(){ const b=bk; const text=`“${b.title}” — ${b.author}. An audiobook from Rooted:`;
+  $('#sheet').innerHTML=`<div class="top"><button class="x" onclick="closeSheet()" aria-label="Close">✕</button><span class="cat">Audiobook</span><h2>${esc(b.title)}</h2><div style="color:var(--gold2);font-size:13px;margin-top:4px">${esc(b.author)}</div></div>
+    <div class="body">
+      <p class="lead">${esc(b.desc)}</p>
+      <h4 class="lab">Chapters</h4>
+      <div id="chlist">${b.chapters.map((c,i)=>`<div class="rd-ch ${i===bkCh?'on':''}" onclick="selCh(${i})"><span>${esc(c.title)}</span><span class="n">${i+1}/${b.chapters.length}</span></div>`).join('')}</div>
+      <div class="player">
+        <button class="btn gold" id="plBtn" onclick="bookPlay()">▶ Listen</button>
+        <button class="sb" onclick="bookStop()"><span class="d" style="background:#161a36">■</span>Stop</button>
+        <span class="note" id="plStat" style="margin:0">Chapter ${bkCh+1} of ${b.chapters.length}</span>
+      </div>
+      <div class="sharerow"><h4 class="lab">Share this audiobook</h4><div class="sharebtns">${shareButtons(SITE+'#book-'+b.id,text)}</div></div>
+    </div>`;
+}
+function selCh(i){ bkCh=i; bookStop(); document.querySelectorAll('#chlist .rd-ch').forEach((e,k)=>e.classList.toggle('on',k===i)); const s=$('#plStat'); if(s) s.textContent='Chapter '+(i+1)+' of '+bk.chapters.length; }
+function bookPlay(){
+  if(!('speechSynthesis'in window)){ toast('Narration isn’t supported on this browser — the chapter text is shown to read.'); return; }
+  const synth=window.speechSynthesis;
+  if(synth.speaking && !synth.paused){ synth.pause(); $('#plBtn').textContent='▶ Resume'; return; }
+  if(synth.paused){ synth.resume(); $('#plBtn').textContent='⏸ Pause'; return; }
+  const c=bk.chapters[bkCh]; const u=new SpeechSynthesisUtterance((c.title?c.title+'. ':'')+(c.text||'')); u.rate=.96; u.pitch=1;
+  u.onend=()=>{ if($('#plBtn')) $('#plBtn').textContent='▶ Listen'; if(bk && bkCh<bk.chapters.length-1){ selCh(bkCh+1); setTimeout(bookPlay,350); } };
+  synth.cancel(); synth.speak(u); if($('#plBtn')) $('#plBtn').textContent='⏸ Pause';
+}
+function bookStop(){ if('speechSynthesis'in window){ try{window.speechSynthesis.cancel();}catch(e){} } const b=$('#plBtn'); if(b) b.textContent='▶ Listen'; }
+function quickShareBook(id){ const b=BOOKS.find(x=>x.id===id); if(!b) return; const url=SITE+'#book-'+b.id, text=`“${b.title}” — ${b.author}. An audiobook from Rooted:`;
+  if(navigator.share){ navigator.share({title:'Rooted',text:text,url:url}).catch(()=>{}); } else { copyLink(url); toast('Link copied — share it anywhere'); } }
 function loadRemote(){
   fetch(API+'/content',{cache:'no-store'}).then(r=>r.json()).then(d=>{
     if(d && Array.isArray(d.topics) && d.topics.length){ TOPICS.length=0; d.topics.forEach(t=>TOPICS.push(t)); renderChips(); render(); }
     if(d && Array.isArray(d.reel) && d.reel.length){ REEL=d.reel; }
+    if(d && Array.isArray(d.books) && d.books.length){ BOOKS=d.books; }
     if(d && d.music){ Music.setSong(d.music); }
-    renderReel(); openHash();
+    renderReel(); renderBooks(); openHash();
   }).catch(()=>{ renderReel(); openHash(); });
 }
 
 /* ---------- init ---------- */
-renderChips(); render(); renderReel();
+renderChips(); render(); renderReel(); renderBooks();
 document.getElementById('siteShare').innerHTML = shareButtons(SITE,"Rooted — 20 foundations of the Christian faith, anchored in Scripture. Free to learn and share:");
 loadRemote();
 </script>
