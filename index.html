@@ -69,6 +69,16 @@
   .stats{display:flex;gap:30px;margin-top:40px;flex-wrap:wrap}
   .stats div b{font-family:var(--serif);font-size:30px;color:var(--gold2);display:block;line-height:1}
   .stats div span{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#b9c0dd}
+  /* photo reel */
+  .reel{position:relative;height:clamp(250px,46vw,440px);background:#0d1026;overflow:hidden}
+  .reel-img{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 1.1s ease}
+  .reel-img.on{opacity:1;animation:kb 6s ease-out forwards}
+  @keyframes kb{from{transform:scale(1.03)}to{transform:scale(1.12)}}
+  .reel .scrim{position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(13,16,38,.12),rgba(13,16,38,.6));pointer-events:none}
+  .reel-cap{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:20px max(18px,env(safe-area-inset-left)) 26px;color:#fff;font-family:var(--serif);font-style:italic;font-size:clamp(18px,3vw,27px);text-shadow:0 2px 14px rgba(0,0,0,.55);max-width:40ch}
+  .reel-dots{position:absolute;z-index:4;bottom:16px;right:16px;display:flex;gap:7px}
+  .reel-dots b{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.45);cursor:pointer;transition:.2s}
+  .reel-dots b.on{background:var(--gold);width:24px;border-radius:5px}
   /* controls */
   .controls{position:sticky;top:62px;z-index:20;background:var(--cream);padding:18px 0 10px;border-bottom:1px solid var(--line)}
   .search{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:13px 15px;font-size:15px;font-family:var(--sans);box-shadow:var(--shadow)}
@@ -180,6 +190,13 @@
       <div><b>Free</b><span>For everyone</span></div>
     </div>
   </div>
+</section>
+
+<section class="reel" id="reel" aria-label="Gallery">
+  <div id="reelTrack"></div>
+  <div class="scrim"></div>
+  <div class="reel-cap" id="reelCap"></div>
+  <div class="reel-dots" id="reelDots"></div>
 </section>
 
 <div class="controls">
@@ -314,13 +331,12 @@ function shareLinks(url,text){
   const u=encodeURIComponent(url), t=encodeURIComponent(text);
   return {
     WhatsApp:{u:`https://wa.me/?text=${t}%20${u}`,c:"#25D366",i:"⬤"},
+    Text:{u:`sms:?&body=${t}%20${u}`,c:"#34C759",i:"✉"},
+    Email:{u:`mailto:?subject=${encodeURIComponent('A lesson from Rooted')}&body=${t}%0A%0A${u}`,c:"#6b6f82",i:"@"},
     Facebook:{u:`https://www.facebook.com/sharer/sharer.php?u=${u}`,c:"#1877F2",i:"f"},
     X:{u:`https://twitter.com/intent/tweet?text=${t}&url=${u}`,c:"#000",i:"𝕏"},
     Telegram:{u:`https://t.me/share/url?url=${u}&text=${t}`,c:"#229ED9",i:"➤"},
-    LinkedIn:{u:`https://www.linkedin.com/sharing/share-offsite/?url=${u}`,c:"#0A66C2",i:"in"},
-    Reddit:{u:`https://www.reddit.com/submit?url=${u}&title=${t}`,c:"#FF4500",i:"r"},
-    Pinterest:{u:`https://pinterest.com/pin/create/button/?url=${u}&description=${t}`,c:"#E60023",i:"p"},
-    Email:{u:`mailto:?subject=${encodeURIComponent('A lesson from Rooted')}&body=${t}%0A%0A${u}`,c:"#6b6f82",i:"✉"}
+    LinkedIn:{u:`https://www.linkedin.com/sharing/share-offsite/?url=${u}`,c:"#0A66C2",i:"in"}
   };
 }
 function shareButtons(url,text){
@@ -353,10 +369,21 @@ function toast(m){ const el=$('#toast'); el.textContent=m; el.classList.add('sho
 /* ---------- gentle gospel/hymn music (Web Audio, no external file) ---------- */
 const Music = (function(){
   let ctx, master, filter, iv, step=0, on=false;
-  const STEP=2100;
-  // Warm hymn progression: C – G – Am – F – C – F – G – G  (I V vi IV I IV V V)
-  const chords=[[60,64,67],[55,59,62],[57,60,64],[53,57,60],[60,64,67],[53,57,60],[55,59,62],[55,59,62]];
-  const mel=[72,71,72,69,67,65,64,67];
+  const STEP=2400;
+  // "Grace" — an uplifting melody in D major over a hopeful I–V–vi–IV progression,
+  // with a rising, lifting melodic line that resolves and climbs again.
+  const chords=[[62,66,69],[57,61,64],[59,62,66],[55,59,62],[62,66,69],[55,59,62],[57,61,64],[57,61,64]];
+  // each bar's melody = a little phrase: [midi, startFraction, durFraction]
+  const mel=[
+    [[78,0,.5],[74,.5,.5]],
+    [[76,0,.5],[73,.5,.5]],
+    [[74,0,.5],[71,.5,.5]],
+    [[73,0,.34],[71,.34,.33],[69,.67,.33]],
+    [[69,0,.5],[74,.5,.5]],
+    [[73,0,.5],[76,.5,.5]],
+    [[74,0,.5],[78,.5,.5]],
+    [[69,0,1]]
+  ];
   const f=m=>440*Math.pow(2,(m-69)/12);
   function ensure(){ if(ctx) return;
     const AC=window.AudioContext||window.webkitAudioContext; ctx=new AC();
@@ -372,9 +399,9 @@ const Music = (function(){
     ga.gain.linearRampToValueAtTime(0,t+dur);
     o.start(t); o.stop(t+dur+.05);
   }
-  function playStep(){ const t=ctx.currentTime+.03, dur=STEP/1000+.5;
-    chords[step].forEach(m=>note(f(m-12),t,dur,.045,'sine'));   // soft organ pad, octave down
-    note(f(mel[step]),t,dur*.82,.085,'triangle');               // melody line
+  function playStep(){ const t=ctx.currentTime+.03, bar=STEP/1000;
+    chords[step].forEach(m=>note(f(m-12),t,bar+.5,.04,'sine'));              // soft pad, octave down
+    mel[step].forEach(x=>note(f(x[0]),t+x[1]*bar,Math.max(.45,x[2]*bar+.25),.08,'triangle')); // melody phrase
     step=(step+1)%chords.length;
   }
   function start(){ ensure(); if(ctx.state==='suspended') ctx.resume(); on=true;
@@ -394,15 +421,53 @@ function firstGesture(e){
   if(musicStarted) return;
   if(e && e.target && e.target.closest && e.target.closest('#music')) return; // let the button handle itself
   musicStarted=true; Music.start();
-  toast('♪ Gospel music playing — tap the note (bottom-left) to mute');
+  toast('♪ “Grace” — an uplifting melody is playing. Tap the note (bottom-left) to mute.');
 }
 window.addEventListener('pointerdown',firstGesture);
 window.addEventListener('keydown',firstGesture);
 
+/* ---------- picture reel ---------- */
+const API="https://rooted-api.fern-swift.workers.dev";
+let REEL=[
+  {url:"https://images.pexels.com/photos/34328458/pexels-photo-34328458.jpeg?auto=compress&cs=tinysrgb&w=1600",cap:"Enter his gates with thanksgiving."},
+  {url:"https://images.pexels.com/photos/8275630/pexels-photo-8275630.jpeg?auto=compress&cs=tinysrgb&w=1600",cap:"Thy word is a lamp unto my feet."},
+  {url:"https://images.pexels.com/photos/13101383/pexels-photo-13101383.jpeg?auto=compress&cs=tinysrgb&w=1600",cap:"Pray without ceasing."},
+  {url:"https://images.pexels.com/photos/39009429/pexels-photo-39009429.jpeg?auto=compress&cs=tinysrgb&w=1600",cap:"By grace are ye saved through faith."},
+  {url:"https://images.pexels.com/photos/38976076/pexels-photo-38976076.jpeg?auto=compress&cs=tinysrgb&w=1600",cap:"I was glad when they said, Let us go into the house of the LORD."},
+  {url:"https://images.pexels.com/photos/13899687/pexels-photo-13899687.jpeg?auto=compress&cs=tinysrgb&w=1600",cap:"Where two or three are gathered together."},
+  {url:"https://images.pexels.com/photos/15974673/pexels-photo-15974673.jpeg?auto=compress&cs=tinysrgb&w=1600",cap:"The light shineth in darkness."},
+  {url:"https://images.pexels.com/photos/41272905/pexels-photo-41272905.jpeg?auto=compress&cs=tinysrgb&w=1600",cap:"The LORD is my light and my salvation."}
+];
+let reelI=0, reelIv;
+function reelSrc(x){ return (typeof x==='string'? x : (x&&x.url)||''); }
+function reelCap(x){ return (x&&x.cap)||''; }
+function renderReel(){
+  const sec=document.getElementById('reel'); if(!REEL||!REEL.length){ sec.style.display='none'; return; } sec.style.display='';
+  const tr=document.getElementById('reelTrack');
+  tr.innerHTML=REEL.map((x,i)=>`<div class="reel-img ${i===0?'on':''}" style="background-image:url('${reelSrc(x).replace(/'/g,'%27')}')"></div>`).join('');
+  document.getElementById('reelCap').textContent=reelCap(REEL[0]);
+  document.getElementById('reelDots').innerHTML=REEL.map((_,i)=>`<b class="${i===0?'on':''}" onclick="reelGo(${i})"></b>`).join('');
+  reelI=0; clearInterval(reelIv); if(REEL.length>1) reelIv=setInterval(()=>reelGo(reelI+1),4800);
+}
+function reelGo(i){
+  const imgs=document.querySelectorAll('#reelTrack .reel-img'), dots=document.querySelectorAll('#reelDots b'); if(!imgs.length) return;
+  i=(i+imgs.length)%imgs.length;
+  imgs.forEach((e,k)=>e.classList.toggle('on',k===i)); dots.forEach((e,k)=>e.classList.toggle('on',k===i));
+  document.getElementById('reelCap').textContent=reelCap(REEL[i]); reelI=i;
+}
+function openHash(){ if(location.hash){ const id=location.hash.slice(1); if(TOPICS.some(t=>t.id===id)) openSheet(id); } }
+function loadRemote(){
+  fetch(API+'/content',{cache:'no-store'}).then(r=>r.json()).then(d=>{
+    if(d && Array.isArray(d.topics) && d.topics.length){ TOPICS.length=0; d.topics.forEach(t=>TOPICS.push(t)); renderChips(); render(); }
+    if(d && Array.isArray(d.reel) && d.reel.length){ REEL=d.reel; }
+    renderReel(); openHash();
+  }).catch(()=>{ renderReel(); openHash(); });
+}
+
 /* ---------- init ---------- */
-renderChips(); render();
+renderChips(); render(); renderReel();
 document.getElementById('siteShare').innerHTML = shareButtons(SITE,"Rooted — 20 foundations of the Christian faith, anchored in Scripture. Free to learn and share:");
-if(location.hash){ const id=location.hash.slice(1); if(TOPICS.some(t=>t.id===id)) openSheet(id); }
+loadRemote();
 </script>
 </body>
 </html>

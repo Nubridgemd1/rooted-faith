@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Rooted — Admin Console</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#161a36;--indigo:#2d356b;--gold:#c8a04f;--gold2:#e3c37e;--cream:#f8f4ea;--paper:#fffdf8;--ink:#242636;--mute:#6b6f82;--line:#e7e0d0;--ok:#1c7a46;--red:#b4232f}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--cream);color:var(--ink);font-family:'Inter',system-ui,Arial,sans-serif;line-height:1.5}
+  .wrap{max-width:900px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
+  header{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;border-bottom:3px solid var(--gold)}
+  header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(16px,env(safe-area-inset-left))}
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand b{font-family:'Cormorant Garamond',serif;font-size:22px}
+  .brand span{display:block;font-size:9px;letter-spacing:.24em;text-transform:uppercase;color:var(--gold2);margin-top:-3px}
+  .btn{font-family:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 16px;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;gap:7px;text-decoration:none}
+  .btn.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#2a230c}
+  .btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35)}
+  .btn.sm{padding:7px 11px;font-size:12.5px}
+  .btn.dark{background:var(--navy);color:#fff}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;padding:14px 0 0}
+  .tab{background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:600;font-size:13.5px;cursor:pointer}
+  .tab.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .panel{display:none;padding:18px 0 80px}
+  .panel.on{display:block}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px;box-shadow:0 8px 24px rgba(22,26,54,.06)}
+  .card h3{font-family:'Cormorant Garamond',serif;font-size:22px;margin:0 0 10px;color:var(--navy)}
+  label{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--mute);margin:10px 0 4px}
+  input,textarea,select{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:15px;font-family:inherit;background:#fff;color:var(--ink)}
+  textarea{resize:vertical;min-height:62px}
+  .rowbtns{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+  .pill{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:var(--gold);background:#fbf3df;border:1px solid #efe0b8;border-radius:999px;padding:4px 10px}
+  .spacer{flex:1}
+  .sharebar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .sharebar .lab{font-size:11px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;margin-right:2px}
+  .sb{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 11px;font-size:12.5px;font-weight:600;cursor:pointer;color:var(--ink)}
+  .sb .d{width:18px;height:18px;border-radius:5px;color:#fff;font-size:10px;display:inline-flex;align-items:center;justify-content:center}
+  .reelitem{display:flex;gap:12px;align-items:flex-start}
+  .reelitem .thumb{width:92px;height:68px;border-radius:9px;background-size:cover;background-position:center;flex:none;border:1px solid var(--line);background-color:#eee}
+  .reelitem .f{flex:1;min-width:0}
+  .muted{color:var(--mute);font-size:13px}
+  .gate{max-width:380px;margin:12vh auto;padding:0 18px}
+  .gate .card{text-align:center}
+  .status{font-size:13px;color:#fff;opacity:.85}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:60;box-shadow:0 14px 40px rgba(0,0,0,.3);max-width:90vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .hint{background:#fff8e6;border:1px solid #f0e2b4;border-radius:10px;padding:12px 14px;font-size:13px;color:#7a5e1a;margin-bottom:14px}
+  .del{color:var(--red);border-color:#f0c9cd}
+</style>
+</head>
+<body>
+
+<!-- Gate -->
+<div class="gate" id="gate">
+  <div class="card">
+    <div class="brand" style="justify-content:center;color:var(--navy)"><b>Rooted</b></div>
+    <h3 style="text-align:center">Admin Console</h3>
+    <p class="muted">Enter the admin passcode to manage lessons &amp; photos.</p>
+    <input id="pass" type="password" placeholder="Passcode" onkeydown="if(event.key==='Enter')tryGate()">
+    <button class="btn gold" style="width:100%;margin-top:12px;justify-content:center" onclick="tryGate()">Enter</button>
+    <p class="muted" id="gatemsg" style="margin-top:10px"></p>
+  </div>
+</div>
+
+<!-- App -->
+<div id="app" style="display:none">
+  <header><div class="wrap">
+    <a class="brand" href="./" style="color:#fff;text-decoration:none"><span style="font-size:22px">✦</span><div><b>Rooted</b><span>Admin Console</span></div></a>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span class="status" id="status"></span>
+      <button class="btn gold" id="pubBtn" onclick="publish()">Publish changes</button>
+    </div>
+  </div></header>
+
+  <div class="wrap">
+    <div class="tabs">
+      <div class="tab on" data-t="topics" onclick="tab('topics')">Topics</div>
+      <div class="tab" data-t="photos" onclick="tab('photos')">Photos / Reel</div>
+      <div class="tab" data-t="settings" onclick="tab('settings')">Settings</div>
+    </div>
+
+    <!-- TOPICS -->
+    <section class="panel on" id="p-topics">
+      <div class="hint">Add, edit, reorder or remove lessons. Each lesson has a share bar (WhatsApp, Text, Email) to send it anywhere. Click <b>Publish changes</b> to make edits live for everyone.</div>
+      <div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn dark" onclick="addTopic()">+ Add new lesson</button><span class="spacer"></span><span class="muted" id="tcount"></span></div>
+      <div id="topics"></div>
+    </section>
+
+    <!-- PHOTOS -->
+    <section class="panel" id="p-photos">
+      <div class="hint">These photos play in the picture reel at the top of the site. Add by image link or upload from this device (any phone or computer). Reorder with ↑ ↓. Publish to go live.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <button class="btn dark" onclick="addPhotoUrl()">+ Add photo by link</button>
+        <label class="btn gold sm" style="cursor:pointer">+ Upload photo<input type="file" accept="image/*" style="display:none" onchange="uploadPhoto(this)"></label>
+        <span class="spacer"></span><span class="muted" id="rcount"></span>
+      </div>
+      <div id="reel"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="panel" id="p-settings">
+      <div class="card">
+        <h3>Publishing key</h3>
+        <p class="muted">Paste the admin API token once per device. It is stored only in this browser and lets you publish changes.</p>
+        <label>API token</label>
+        <input id="tokenIn" type="password" placeholder="rooted_…">
+        <div class="rowbtns"><button class="btn gold sm" onclick="saveToken()">Save token</button><span class="muted" id="tokmsg"></span></div>
+      </div>
+      <div class="card">
+        <h3>Change passcode</h3>
+        <label>New passcode</label>
+        <input id="newpass" placeholder="New admin passcode">
+        <div class="rowbtns"><button class="btn dark sm" onclick="savePass()">Update passcode</button></div>
+      </div>
+      <div class="card">
+        <h3>Reload published content</h3>
+        <p class="muted">Discard unsaved edits and reload what is currently live.</p>
+        <div class="rowbtns"><button class="btn ghost sm" style="color:var(--navy);border-color:var(--line)" onclick="load()">Reload</button></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API="https://rooted-api.fern-swift.workers.dev";
+const SITE="https://nubridgemd1.github.io/rooted-faith/";
+const CATS=["Foundations","Jesus & Salvation","The Spirit & Life","Practices","Church & Mission","Hope"];
+let state={topics:[],reel:[]};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function slug(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,48)||('lesson-'+Date.now().toString(36));}
+let tt; function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2800);}
+
+/* ---- gate ---- */
+function pass(){ try{return localStorage.getItem('rooted_pass')||'rooted2026';}catch(e){return 'rooted2026';} }
+function tryGate(){ if($('#pass').value===pass()){ try{localStorage.setItem('rooted_admin_ok','1');}catch(e){} openApp(); } else { $('#gatemsg').textContent='Incorrect passcode.'; } }
+function openApp(){ $('#gate').style.display='none'; $('#app').style.display='block'; try{$('#tokenIn').value=localStorage.getItem('rooted_api_token')||'';}catch(e){} load(); }
+(function(){ try{ if(localStorage.getItem('rooted_admin_ok')==='1') openApp(); }catch(e){} })();
+
+/* ---- token / passcode ---- */
+function token(){ try{return localStorage.getItem('rooted_api_token')||'';}catch(e){return '';} }
+function saveToken(){ try{localStorage.setItem('rooted_api_token',$('#tokenIn').value.trim());}catch(e){} $('#tokmsg').textContent='Saved on this device.'; setTimeout(()=>$('#tokmsg').textContent='',2500); }
+function savePass(){ const v=$('#newpass').value.trim(); if(v.length<4){toast('Passcode too short');return;} try{localStorage.setItem('rooted_pass',v);}catch(e){} $('#newpass').value=''; toast('Passcode updated'); }
+
+/* ---- load / publish ---- */
+function load(){
+  $('#status').textContent='Loading…';
+  fetch(API+'/content',{cache:'no-store'}).then(r=>r.json()).then(d=>{
+    state.topics=Array.isArray(d.topics)?d.topics:[];
+    state.reel=Array.isArray(d.reel)?d.reel:[];
+    $('#status').textContent=state.topics.length?('Live: '+state.topics.length+' lessons'):'No content yet';
+    renderTopics(); renderReel();
+  }).catch(()=>{ $('#status').textContent='Could not load'; renderTopics(); renderReel(); });
+}
+function publish(){
+  const tok=token(); if(!tok){ tab('settings'); toast('Add your API token first (Settings)'); return; }
+  // tidy: ensure ids, trim passages
+  state.topics.forEach(t=>{ if(!t.id) t.id=slug(t.title); if(typeof t.p==='string') t.p=t.p.split('\n').map(s=>s.trim()).filter(Boolean); if(!Array.isArray(t.p)) t.p=[]; });
+  const btn=$('#pubBtn'); btn.disabled=true; btn.textContent='Publishing…';
+  fetch(API+'/content',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},
+    body:JSON.stringify({topics:state.topics,reel:state.reel,updated:Date.now()})})
+    .then(r=>r.json()).then(d=>{ if(d.ok){ toast('✓ Published — changes are now live'); $('#status').textContent='Live: '+state.topics.length+' lessons'; } else { toast(d.error==='unauthorized'?'Token rejected — check Settings':'Could not publish'); } })
+    .catch(()=>toast('Network error — try again'))
+    .finally(()=>{ btn.disabled=false; btn.textContent='Publish changes'; });
+}
+function tab(t){ document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t)); document.querySelectorAll('.panel').forEach(x=>x.classList.remove('on')); $('#p-'+t).classList.add('on'); }
+
+/* ---- topics ---- */
+function setT(i,k,v){ state.topics[i][k]=v; if(k==='title') $('#tlink'+i)&&(null); }
+function setTp(i,v){ state.topics[i].p=v.split('\n').map(s=>s.trim()).filter(Boolean); }
+function addTopic(){ state.topics.push({id:'',cat:CATS[0],title:'New lesson',lead:'',kv:'',kvref:'',p:[]}); renderTopics(); window.scrollTo(0,document.body.scrollHeight); }
+function delTopic(i){ if(confirm('Remove this lesson?')){ state.topics.splice(i,1); renderTopics(); } }
+function moveTopic(i,d){ const j=i+d; if(j<0||j>=state.topics.length) return; const a=state.topics; [a[i],a[j]]=[a[j],a[i]]; renderTopics(); }
+function renderTopics(){
+  $('#tcount').textContent=state.topics.length+' lessons';
+  $('#topics').innerHTML=state.topics.map((t,i)=>`
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span class="pill">Lesson ${i+1}</span><span class="spacer"></span>
+        <button class="btn sm ghost" style="color:var(--navy);border-color:var(--line)" onclick="moveTopic(${i},-1)">↑</button>
+        <button class="btn sm ghost" style="color:var(--navy);border-color:var(--line)" onclick="moveTopic(${i},1)">↓</button>
+        <button class="btn sm del" style="background:#fff" onclick="delTopic(${i})">Delete</button>
+      </div>
+      <label>Title</label><input value="${esc(t.title)}" oninput="setT(${i},'title',this.value)">
+      <label>Theme / category</label>
+      <select onchange="setT(${i},'cat',this.value)">${CATS.map(c=>`<option ${c===t.cat?'selected':''}>${esc(c)}</option>`).join('')}</select>
+      <label>Teaching summary</label><textarea oninput="setT(${i},'lead',this.value)">${esc(t.lead)}</textarea>
+      <label>Key verse (text)</label><textarea oninput="setT(${i},'kv',this.value)">${esc(t.kv)}</textarea>
+      <label>Key verse reference (e.g. John 3:16)</label><input value="${esc(t.kvref)}" oninput="setT(${i},'kvref',this.value)">
+      <label>Bible passages — one reference per line</label><textarea oninput="setTp(${i},this.value)">${esc((t.p||[]).join('\n'))}</textarea>
+      <div class="sharebar">
+        <span class="lab">Share this lesson:</span>
+        <button class="sb" onclick="shareT(${i},'whatsapp')"><span class="d" style="background:#25D366">⬤</span>WhatsApp</button>
+        <button class="sb" onclick="shareT(${i},'sms')"><span class="d" style="background:#34C759">✉</span>Text</button>
+        <button class="sb" onclick="shareT(${i},'email')"><span class="d" style="background:#6b6f82">@</span>Email</button>
+        <button class="sb" onclick="shareT(${i},'native')"><span class="d" style="background:#161a36">↗</span>Share…</button>
+        <button class="sb" onclick="shareT(${i},'copy')"><span class="d" style="background:#161a36">⧉</span>Copy link</button>
+      </div>
+    </div>`).join('');
+}
+function topicLink(t){ return SITE+'#'+(t.id||slug(t.title)); }
+function topicText(t){ return `${t.title} — “${t.kv}” (${t.kvref}). A lesson from Rooted:`; }
+function shareT(i,how){
+  const t=state.topics[i]; if(!t.id) t.id=slug(t.title);
+  const url=topicLink(t), text=topicText(t), u=encodeURIComponent(url), x=encodeURIComponent(text);
+  if(how==='whatsapp') return void window.open(`https://wa.me/?text=${x}%20${u}`,'_blank');
+  if(how==='sms') return void (location.href=`sms:?&body=${x}%20${u}`);
+  if(how==='email') return void (location.href=`mailto:?subject=${encodeURIComponent('A lesson from Rooted')}&body=${x}%0A%0A${u}`);
+  if(how==='native'){ if(navigator.share) navigator.share({title:'Rooted',text:text,url:url}).catch(()=>{}); else copy(url); return; }
+  if(how==='copy') return copy(url);
+}
+function copy(url){ if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(url).then(()=>toast('Link copied')).catch(()=>toast(url)); } else { const i=document.createElement('input'); i.value=url; document.body.appendChild(i); i.select(); try{document.execCommand('copy');toast('Link copied');}catch(e){toast(url);} i.remove(); } }
+
+/* ---- reel ---- */
+function rsrc(x){ return typeof x==='string'?x:((x&&x.url)||''); }
+function rcap(x){ return (x&&x.cap)||''; }
+function renderReel(){
+  $('#rcount').textContent=state.reel.length+' photos';
+  $('#reel').innerHTML=state.reel.map((x,i)=>`
+    <div class="card reelitem">
+      <div class="thumb" style="background-image:url('${rsrc(x).replace(/'/g,'%27')}')"></div>
+      <div class="f">
+        <label>Caption (optional)</label><input value="${esc(rcap(x))}" oninput="setR(${i},'cap',this.value)">
+        <label>Image link</label><input value="${esc(rsrc(x))}" oninput="setR(${i},'url',this.value)">
+        <div class="rowbtns">
+          <button class="btn sm ghost" style="color:var(--navy);border-color:var(--line)" onclick="movePhoto(${i},-1)">↑</button>
+          <button class="btn sm ghost" style="color:var(--navy);border-color:var(--line)" onclick="movePhoto(${i},1)">↓</button>
+          <button class="btn sm del" style="background:#fff" onclick="delPhoto(${i})">Remove</button>
+        </div>
+      </div>
+    </div>`).join('') || '<p class="muted">No photos yet — add one above.</p>';
+}
+function setR(i,k,v){ if(typeof state.reel[i]==='string') state.reel[i]={url:state.reel[i]}; state.reel[i][k]=v; if(k==='url'){ renderReel(); } }
+function addPhotoUrl(){ const u=prompt('Paste an image link (https://…)'); if(u&&u.trim()){ state.reel.push({url:u.trim(),cap:''}); renderReel(); } }
+function delPhoto(i){ state.reel.splice(i,1); renderReel(); }
+function movePhoto(i,d){ const j=i+d; if(j<0||j>=state.reel.length) return; const a=state.reel; [a[i],a[j]]=[a[j],a[i]]; renderReel(); }
+function uploadPhoto(inp){ const f=inp.files&&inp.files[0]; if(!f) return; compress(f,1600,.82).then(url=>{ state.reel.push({url:url,cap:''}); renderReel(); toast('Photo added — Publish to go live'); }).catch(()=>toast('Could not read image')); inp.value=''; }
+function compress(file,max,q){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>{ const img=new Image(); img.onload=()=>{ let {width:w,height:h}=img; if(w>max||h>max){ if(w>h){h=Math.round(h*max/w);w=max;}else{w=Math.round(w*max/h);h=max;} } const c=document.createElement('canvas'); c.width=w;c.height=h; c.getContext('2d').drawImage(img,0,0,w,h); res(c.toDataURL('image/jpeg',q)); }; img.onerror=rej; img.src=r.result; }; r.onerror=rej; r.readAsDataURL(file); }); }
+</script>
+</body>
+</html>
