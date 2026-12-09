@@ -367,24 +367,19 @@ let tt;
 function toast(m){ const el=$('#toast'); el.textContent=m; el.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove('show'),2600); }
 
 /* ---------- gentle gospel/hymn music (Web Audio, no external file) ---------- */
+const SONGS={
+  grace:{step:2400,chords:[[62,66,69],[57,61,64],[59,62,66],[55,59,62],[62,66,69],[55,59,62],[57,61,64],[57,61,64]],
+    mel:[[[78,0,.5],[74,.5,.5]],[[76,0,.5],[73,.5,.5]],[[74,0,.5],[71,.5,.5]],[[73,0,.34],[71,.34,.33],[69,.67,.33]],[[69,0,.5],[74,.5,.5]],[[73,0,.5],[76,.5,.5]],[[74,0,.5],[78,.5,.5]],[[69,0,1]]]},
+  hymn:{step:2100,chords:[[60,64,67],[55,59,62],[57,60,64],[53,57,60],[60,64,67],[53,57,60],[55,59,62],[55,59,62]],
+    mel:[[[72,0,1]],[[71,0,1]],[[72,0,1]],[[69,0,1]],[[67,0,1]],[[65,0,1]],[[64,0,1]],[[67,0,1]]]},
+  joy:{step:1800,chords:[[60,64,67],[55,59,62],[60,64,67],[55,59,62],[60,64,67],[55,59,62],[60,64,67],[55,59,62]],
+    mel:[[[64,0,.25],[64,.25,.25],[65,.5,.25],[67,.75,.25]],[[67,0,.25],[65,.25,.25],[64,.5,.25],[62,.75,.25]],[[60,0,.25],[60,.25,.25],[62,.5,.25],[64,.75,.25]],[[64,0,.37],[62,.37,.63]],[[64,0,.25],[64,.25,.25],[65,.5,.25],[67,.75,.25]],[[67,0,.25],[65,.25,.25],[64,.5,.25],[62,.75,.25]],[[60,0,.25],[60,.25,.25],[62,.5,.25],[64,.75,.25]],[[62,0,.37],[60,.37,.63]]]},
+  still:{step:3600,chords:[[57,60,64],[53,57,60],[55,59,62],[52,55,59]],mel:[[],[],[],[]]}
+};
 const Music = (function(){
-  let ctx, master, filter, iv, step=0, on=false;
-  const STEP=2400;
-  // "Grace" — an uplifting melody in D major over a hopeful I–V–vi–IV progression,
-  // with a rising, lifting melodic line that resolves and climbs again.
-  const chords=[[62,66,69],[57,61,64],[59,62,66],[55,59,62],[62,66,69],[55,59,62],[57,61,64],[57,61,64]];
-  // each bar's melody = a little phrase: [midi, startFraction, durFraction]
-  const mel=[
-    [[78,0,.5],[74,.5,.5]],
-    [[76,0,.5],[73,.5,.5]],
-    [[74,0,.5],[71,.5,.5]],
-    [[73,0,.34],[71,.34,.33],[69,.67,.33]],
-    [[69,0,.5],[74,.5,.5]],
-    [[73,0,.5],[76,.5,.5]],
-    [[74,0,.5],[78,.5,.5]],
-    [[69,0,1]]
-  ];
+  let ctx, master, filter, iv, step=0, on=false, cur='grace';
   const f=m=>440*Math.pow(2,(m-69)/12);
+  function song(){ return SONGS[cur]||SONGS.grace; }
   function ensure(){ if(ctx) return;
     const AC=window.AudioContext||window.webkitAudioContext; ctx=new AC();
     master=ctx.createGain(); master.gain.value=0;
@@ -399,21 +394,23 @@ const Music = (function(){
     ga.gain.linearRampToValueAtTime(0,t+dur);
     o.start(t); o.stop(t+dur+.05);
   }
-  function playStep(){ const t=ctx.currentTime+.03, bar=STEP/1000;
-    chords[step].forEach(m=>note(f(m-12),t,bar+.5,.04,'sine'));              // soft pad, octave down
-    mel[step].forEach(x=>note(f(x[0]),t+x[1]*bar,Math.max(.45,x[2]*bar+.25),.08,'triangle')); // melody phrase
-    step=(step+1)%chords.length;
+  function playStep(){ const s=song(), t=ctx.currentTime+.03, bar=s.step/1000, phrase=s.mel[step]||[];
+    (s.chords[step]||[]).forEach(m=>note(f(m-12),t,bar+.5, phrase.length?.04:.055,'sine')); // soft pad
+    phrase.forEach(x=>note(f(x[0]),t+x[1]*bar,Math.max(.45,x[2]*bar+.25),.08,'triangle'));    // melody
+    step=(step+1)%s.chords.length;
   }
-  function start(){ ensure(); if(ctx.state==='suspended') ctx.resume(); on=true;
+  function restart(){ if(iv){clearInterval(iv);iv=null;} step=0; if(on && cur!=='off'){ playStep(); iv=setInterval(playStep,song().step); } }
+  function start(){ if(cur==='off'){ btn(); return; } ensure(); if(ctx.state==='suspended') ctx.resume(); on=true;
     master.gain.cancelScheduledValues(ctx.currentTime);
     master.gain.setValueAtTime(master.gain.value,ctx.currentTime);
     master.gain.linearRampToValueAtTime(.85,ctx.currentTime+2.5);
-    if(!iv){ playStep(); iv=setInterval(playStep,STEP); } btn();
+    if(!iv){ step=0; playStep(); iv=setInterval(playStep,song().step); } btn();
   }
   function stop(){ on=false; if(iv){clearInterval(iv);iv=null;} if(master){ master.gain.cancelScheduledValues(ctx.currentTime); master.gain.linearRampToValueAtTime(0,ctx.currentTime+.4);} btn(); }
   function toggle(){ on?stop():start(); }
-  function btn(){ const b=document.getElementById('music'); if(b){ b.textContent=on?'🎵':'🔇'; b.classList.toggle('on',on); b.title=on?'Gospel music on — tap to mute':'Gospel music off — tap to play'; } }
-  return {start,stop,toggle,isOn:()=>on};
+  function setSong(id){ cur=(id==='off'||SONGS[id])?id:'grace'; if(cur==='off'){ stop(); } else if(on){ restart(); } btn(); }
+  function btn(){ const b=document.getElementById('music'); if(b){ b.style.display=cur==='off'?'none':''; b.textContent=on?'🎵':'🔇'; b.classList.toggle('on',on); b.title=on?'Music on — tap to mute':'Music off — tap to play'; } }
+  return {start,stop,toggle,setSong,isOn:()=>on,cur:()=>cur};
 })();
 // Start on the first touch / click / key anywhere (browsers require a gesture before audio).
 let musicStarted=false;
@@ -421,7 +418,7 @@ function firstGesture(e){
   if(musicStarted) return;
   if(e && e.target && e.target.closest && e.target.closest('#music')) return; // let the button handle itself
   musicStarted=true; Music.start();
-  toast('♪ “Grace” — an uplifting melody is playing. Tap the note (bottom-left) to mute.');
+  if(Music.isOn()) toast('♪ Music is playing — tap the note (bottom-left) to mute.');
 }
 window.addEventListener('pointerdown',firstGesture);
 window.addEventListener('keydown',firstGesture);
@@ -460,6 +457,7 @@ function loadRemote(){
   fetch(API+'/content',{cache:'no-store'}).then(r=>r.json()).then(d=>{
     if(d && Array.isArray(d.topics) && d.topics.length){ TOPICS.length=0; d.topics.forEach(t=>TOPICS.push(t)); renderChips(); render(); }
     if(d && Array.isArray(d.reel) && d.reel.length){ REEL=d.reel; }
+    if(d && d.music){ Music.setSong(d.music); }
     renderReel(); openHash();
   }).catch(()=>{ renderReel(); openHash(); });
 }

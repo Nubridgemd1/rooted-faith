@@ -80,6 +80,7 @@
     <div class="tabs">
       <div class="tab on" data-t="topics" onclick="tab('topics')">Topics</div>
       <div class="tab" data-t="photos" onclick="tab('photos')">Photos / Reel</div>
+      <div class="tab" data-t="music" onclick="tab('music')">Music</div>
       <div class="tab" data-t="settings" onclick="tab('settings')">Settings</div>
     </div>
 
@@ -99,6 +100,27 @@
         <span class="spacer"></span><span class="muted" id="rcount"></span>
       </div>
       <div id="reel"></div>
+    </section>
+
+    <!-- MUSIC -->
+    <section class="panel" id="p-music">
+      <div class="hint">Choose the song that plays softly when a visitor first taps the site. Press <b>Preview</b> to hear it here, then <b>Publish changes</b> to set it live for everyone. “No music” turns autoplay off.</div>
+      <div class="card">
+        <h3>Background song</h3>
+        <label>Song</label>
+        <select id="musicSel" onchange="setMusic(this.value)">
+          <option value="grace">Grace — uplifting (default)</option>
+          <option value="hymn">Peaceful Hymn</option>
+          <option value="joy">Joyful — Ode to Joy</option>
+          <option value="still">Gentle Ambient</option>
+          <option value="off">No music</option>
+        </select>
+        <div class="rowbtns">
+          <button class="btn gold sm" onclick="previewPlay()">▶ Preview</button>
+          <button class="btn ghost sm" style="color:var(--navy);border-color:var(--line)" onclick="previewStop()">■ Stop</button>
+          <span class="muted" id="musicmsg"></span>
+        </div>
+      </div>
     </section>
 
     <!-- SETTINGS -->
@@ -131,7 +153,30 @@
 const API="https://rooted-api.fern-swift.workers.dev";
 const SITE="https://nubridgemd1.github.io/rooted-faith/";
 const CATS=["Foundations","Jesus & Salvation","The Spirit & Life","Practices","Church & Mission","Hope"];
-let state={topics:[],reel:[]};
+let state={topics:[],reel:[],music:'grace'};
+/* ---- music preview engine (mirrors the public site) ---- */
+const SONGS={
+  grace:{step:2400,chords:[[62,66,69],[57,61,64],[59,62,66],[55,59,62],[62,66,69],[55,59,62],[57,61,64],[57,61,64]],
+    mel:[[[78,0,.5],[74,.5,.5]],[[76,0,.5],[73,.5,.5]],[[74,0,.5],[71,.5,.5]],[[73,0,.34],[71,.34,.33],[69,.67,.33]],[[69,0,.5],[74,.5,.5]],[[73,0,.5],[76,.5,.5]],[[74,0,.5],[78,.5,.5]],[[69,0,1]]]},
+  hymn:{step:2100,chords:[[60,64,67],[55,59,62],[57,60,64],[53,57,60],[60,64,67],[53,57,60],[55,59,62],[55,59,62]],
+    mel:[[[72,0,1]],[[71,0,1]],[[72,0,1]],[[69,0,1]],[[67,0,1]],[[65,0,1]],[[64,0,1]],[[67,0,1]]]},
+  joy:{step:1800,chords:[[60,64,67],[55,59,62],[60,64,67],[55,59,62],[60,64,67],[55,59,62],[60,64,67],[55,59,62]],
+    mel:[[[64,0,.25],[64,.25,.25],[65,.5,.25],[67,.75,.25]],[[67,0,.25],[65,.25,.25],[64,.5,.25],[62,.75,.25]],[[60,0,.25],[60,.25,.25],[62,.5,.25],[64,.75,.25]],[[64,0,.37],[62,.37,.63]],[[64,0,.25],[64,.25,.25],[65,.5,.25],[67,.75,.25]],[[67,0,.25],[65,.25,.25],[64,.5,.25],[62,.75,.25]],[[60,0,.25],[60,.25,.25],[62,.5,.25],[64,.75,.25]],[[62,0,.37],[60,.37,.63]]]},
+  still:{step:3600,chords:[[57,60,64],[53,57,60],[55,59,62],[52,55,59]],mel:[[],[],[],[]]}
+};
+const PM=(function(){ let ctx,master,iv,step=0,cur='grace';
+  const f=m=>440*Math.pow(2,(m-69)/12);
+  function song(){return SONGS[cur]||SONGS.grace;}
+  function ensure(){ if(ctx)return; const AC=window.AudioContext||window.webkitAudioContext; ctx=new AC(); master=ctx.createGain(); master.gain.value=0; const fl=ctx.createBiquadFilter(); fl.type='lowpass'; fl.frequency.value=2000; master.connect(fl); fl.connect(ctx.destination); }
+  function note(fr,t,d,g,ty){ const o=ctx.createOscillator(),ga=ctx.createGain(); o.type=ty;o.frequency.value=fr;o.connect(ga);ga.connect(master); const a=.3,r=.6; ga.gain.setValueAtTime(0,t); ga.gain.linearRampToValueAtTime(g,t+a); ga.gain.setValueAtTime(g,Math.max(t+a,t+d-r)); ga.gain.linearRampToValueAtTime(0,t+d); o.start(t);o.stop(t+d+.05); }
+  function stepFn(){ const s=song(),t=ctx.currentTime+.03,bar=s.step/1000,ph=s.mel[step]||[]; (s.chords[step]||[]).forEach(m=>note(f(m-12),t,bar+.5,ph.length?.04:.055,'sine')); ph.forEach(x=>note(f(x[0]),t+x[1]*bar,Math.max(.45,x[2]*bar+.25),.08,'triangle')); step=(step+1)%s.chords.length; }
+  function play(id){ cur=(id&&SONGS[id])?id:'grace'; ensure(); if(ctx.state==='suspended')ctx.resume(); master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(.001,ctx.currentTime); master.gain.linearRampToValueAtTime(.85,ctx.currentTime+1.2); if(iv)clearInterval(iv); step=0; stepFn(); iv=setInterval(stepFn,song().step); }
+  function stop(){ if(iv){clearInterval(iv);iv=null;} if(master){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.linearRampToValueAtTime(0,ctx.currentTime+.3);} }
+  return {play,stop};
+})();
+function setMusic(v){ state.music=v; previewStop(); }
+function previewPlay(){ if(state.music==='off'){ toast('“No music” is selected'); return; } PM.play(state.music); $('#musicmsg').textContent='Previewing… press Stop to end.'; }
+function previewStop(){ PM.stop(); const m=$('#musicmsg'); if(m) m.textContent=''; }
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function slug(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,48)||('lesson-'+Date.now().toString(36));}
@@ -154,6 +199,8 @@ function load(){
   fetch(API+'/content',{cache:'no-store'}).then(r=>r.json()).then(d=>{
     state.topics=Array.isArray(d.topics)?d.topics:[];
     state.reel=Array.isArray(d.reel)?d.reel:[];
+    state.music=d.music||'grace';
+    const ms=$('#musicSel'); if(ms) ms.value=state.music;
     $('#status').textContent=state.topics.length?('Live: '+state.topics.length+' lessons'):'No content yet';
     renderTopics(); renderReel();
   }).catch(()=>{ $('#status').textContent='Could not load'; renderTopics(); renderReel(); });
@@ -164,7 +211,7 @@ function publish(){
   state.topics.forEach(t=>{ if(!t.id) t.id=slug(t.title); if(typeof t.p==='string') t.p=t.p.split('\n').map(s=>s.trim()).filter(Boolean); if(!Array.isArray(t.p)) t.p=[]; });
   const btn=$('#pubBtn'); btn.disabled=true; btn.textContent='Publishing…';
   fetch(API+'/content',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},
-    body:JSON.stringify({topics:state.topics,reel:state.reel,updated:Date.now()})})
+    body:JSON.stringify({topics:state.topics,reel:state.reel,music:state.music||'grace',updated:Date.now()})})
     .then(r=>r.json()).then(d=>{ if(d.ok){ toast('✓ Published — changes are now live'); $('#status').textContent='Live: '+state.topics.length+' lessons'; } else { toast(d.error==='unauthorized'?'Token rejected — check Settings':'Could not publish'); } })
     .catch(()=>toast('Network error — try again'))
     .finally(()=>{ btn.disabled=false; btn.textContent='Publish changes'; });
